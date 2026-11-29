@@ -68,7 +68,8 @@ def validates_and_get_data(state: ImportGraphState) -> tuple[str, str, Path]:
 def document_split_by_title(md_content: str) -> list[dict[str, Any]]:
     # 2.1 先创建存储数据容器 [ 1.存储历史标题的数据 list[dict[str,Any]]   2. current_title:str  3. current_title_lines:list[str] ]
     chunks_title: list[dict[str, Any]] = []
-    current_title: str | None = None
+    # current_title: str | None = None
+    current_title: str = None
     current_title_lines: list[str] = []
     is_code: bool = False
     # 2.2 对清洗后的md_content进行按行切割 \n -> list[str]
@@ -112,7 +113,8 @@ def document_split_by_title(md_content: str) -> list[dict[str, Any]]:
 
             # 记录新的赛季
             current_title = line
-            current_title_lines.append(line)
+            ################导致批次的chunks向量化处理时间过长的根本原因###################### current_title_lines.append(line)
+            current_title_lines = [line]
         else:
             # 2.7 不是 -> 普通行 -> 追加到 current_title_lines 继续下一行处理即可
             current_title_lines.append(line)
