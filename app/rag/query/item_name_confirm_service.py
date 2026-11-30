@@ -10,4 +10,8 @@ def confirm_item_name(state: QueryGraphState) -> QueryGraphState:
     4. 根据评分高低自动对齐标准型号，或生成反问让用户手动确认
     5. 同步历史记录到 MongoDB
     """
+
+    # 临时测试
+    state["item_names"] = ["烫金机"]
+
     return state
