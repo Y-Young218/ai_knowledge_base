@@ -1,10 +1,12 @@
+from dashscope import HistoryItem
 from fastapi import FastAPI, BackgroundTasks
 from fastapi.responses import FileResponse, EventSourceResponse
 from mimetypes import guess_type
 
 from fastapi.requests import Request
 
-from app.api.schema.query_schema import QueryRequest, QueryAsyncResponse, QueryResponse
+from app.api.schema.query_schema import QueryRequest, QueryAsyncResponse, QueryResponse, HistoryDeleteResponse, \
+    HistoryItemResponse, HistoryResponse
 from app.process.query.agent.main_graph import query_graph_app
 from app.process.query.agent.state import create_query_default_state, QueryGraphState
 from app.shared.runtime.logger import logger, PROJECT_ROOT
@@ -12,6 +14,7 @@ from pathlib import Path
 from app.shared.utils.sse_utils import sse_generator, push_to_session, SSEEvent, create_sse_queue
 from app.shared.utils.task_utils import update_task_status, TASK_STATUS_PROCESSING, TASK_STATUS_FAILED, \
     TASK_STATUS_COMPLETED, clear_task, get_done_task_list
+from app.infra.persistence.history_repository import history_repository
 
 app = FastAPI(description="查询模块的接口")
 
@@ -127,7 +130,7 @@ def query(tasks: BackgroundTasks, params: QueryRequest):
     if is_stream:
         # todo: 解决问题1
         create_sse_queue(session_id)
-        # 是  -> tasks.add() 异步加到队列，同时sse返回
+        # 是  -> tasks.add()
         tasks.add_task(invoke_query_graph, session_id=session_id, original_query=original_query, is_stream=is_stream)
         # return QueryAsyncResponse
         return QueryAsyncResponse(
@@ -135,7 +138,7 @@ def query(tasks: BackgroundTasks, params: QueryRequest):
             session_id=session_id
         )
     else:
-        # 不是 -> 调用方法 不加到队列，直接存到task_utils
+        # 不是 -> 调用方法
         result: QueryGraphState = invoke_query_graph(session_id=session_id, original_query=original_query,
                                                      is_stream=is_stream)
         # return QueryResponse
@@ -155,6 +158,41 @@ def query(tasks: BackgroundTasks, params: QueryRequest):
         )
 
     return QueryAsyncResponse / QueryResponse
+
+
+# 接口5: 清空历史聊天记录
+@app.delete("/history/{session_id}")
+def clear_history(session_id: str):
+    deleted_count = history_repository.clear_session(session_id=session_id)
+    logger.info(f"完成{session_id}的历史记录清空,共计删除:{deleted_count}条!")
+    return HistoryDeleteResponse(
+        message=f"完成{session_id}的历史记录清空,共计删除:{deleted_count}条!",
+        deleted_count=deleted_count
+    )
+
+
+# 接口6: 查询聊天记录
+@app.get("/history/{session_id}")
+def list_history(session_id: str):
+    history_message: list[dict] = history_repository.list_recent(session_id=session_id, limit=20)
+    item_list: list[HistoryItemResponse] = [
+        HistoryItemResponse(
+            id=str(message_dict.get("_id")),  # ObjectId -> str
+            session_id=session_id,
+            role=message_dict.get("role"),
+            text=message_dict.get("text"),
+            rewritten_query=message_dict.get("rewritten_query"),
+            item_names=message_dict.get("item_names", []),
+            image_urls=message_dict.get("image_urls", []),
+            ts=message_dict.get("ts")
+        )
+        for message_dict in history_message
+    ]
+    logger.info(f"查询{session_id}对应的聊天记录,共查询到:{len(item_list)}条记录!")
+    return HistoryResponse(
+        session_id=session_id,
+        items=item_list
+    )
 
 
 if __name__ == "__main__":
