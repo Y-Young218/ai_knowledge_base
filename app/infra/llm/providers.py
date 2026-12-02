@@ -1,4 +1,4 @@
-from app.shared.model import generate_embeddings
+from app.shared.model import generate_embeddings, get_reranker_model
 from app.shared.model.lm_utils import get_llm_client
 from app.infra.config.providers import infra_config
 
@@ -21,5 +21,7 @@ class LLMProvider():
         return generate_embeddings(texts)
 
     # 重排序模型
+    def reranker_model(self):
+        return get_reranker_model()
 
 llm_provider = LLMProvider()

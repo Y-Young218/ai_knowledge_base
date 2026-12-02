@@ -10,6 +10,7 @@ def node_answer_output(state):
     节点功能：生成最终回答并交付给用户（支持流式/非流式）。
     """
     add_running_task(state["session_id"], sys._getframe().f_code.co_name, state["is_stream"])
+    # 真正的 Prompt 组装、模型调用和历史落库都放在 service 层统一处理。
     state = generate_answer(state)
     add_done_task(state['session_id'], sys._getframe().f_code.co_name, state["is_stream"])
     return state

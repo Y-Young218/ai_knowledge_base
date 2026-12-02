@@ -11,6 +11,8 @@ def node_rrf(state):
     将多路召回的结果（向量、HyDE、Web）进行加权融合排序。
     """
     add_running_task(state["session_id"], sys._getframe().f_code.co_name, state.get("is_stream"))
-    state = fuse_by_rrf(state)
+    # 把融合结果写回 `rrf_chunks`
+    state["rrf_chunks"] = fuse_by_rrf(state)
     add_done_task(state['session_id'], sys._getframe().f_code.co_name, state.get("is_stream"))
+    # 返回state
     return state

@@ -4,7 +4,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.output_parsers import JsonOutputParser
 from pymilvus import AnnSearchRequest
 
-from app.process.query.agent.nodes.node_item_name_confirm import node_item_name_confirm
+# from app.process.query.agent.nodes.node_item_name_confirm import node_item_name_confirm
 from app.process.query.agent.state import QueryGraphState
 from app.rag.query.config import ITEM_NAME_CONFIRM_THRESHOLD, ITEM_NAME_CANDIDATE_THRESHOLD, ITEM_NAME_OPTIONS_TOPK
 from app.shared.runtime.logger import logger
@@ -109,13 +109,13 @@ def call_llm_confirm_item_name_and_rewritten_query(message_list:list[dict],origi
 
 # 4. 使用item_names进行向量数据库数据查询,获得每个item_name(模型)真实关联向量数据库的item_name(向量数据库)信息列表
 # 模型 item_names = [1,2,3]  => {1模型:[{item_name:检索,score:0.9},{},{}],2模型,3模型}
-def milvus_hybrid_search(item_names:list[str])->dict[str,list[dict[str,Any]]]:
+def milvus_hybrid_search(item_names:list[str]|None)->dict[str,list[dict[str,Any]]]:
     # 4.1 获取milvus的客户端对象 infra
     milvus_client = milvus_gateway.client
     # 4.2 准备存储最终结果的容器 {}
     milvus_search_result:dict[str,list[dict[str,Any]]] = {}
     # 4.3 循环item_names获取每个模型识别到item_name
-    for item_name_llm in item_names:
+    for item_name_llm in (item_names or []):
         # 4.4  item_name生成稠密和稀疏向量
         result = llm_provider.generate_infra_embeddings([item_name_llm])
         dense_vector = result['dense'][0]
@@ -124,7 +124,7 @@ def milvus_hybrid_search(item_names:list[str])->dict[str,list[dict[str,Any]]]:
         reqs:list[AnnSearchRequest] = milvus_gateway.create_requests(dense_vector=dense_vector,sparse_vector=sparse_vector,limit=5*2)
         # 4.6  调用混合检索方法获取结果
         milvus_result = milvus_gateway.hybrid_search(
-            collection_name=milvus_gateway.chunks_collection,
+            collection_name=milvus_gateway.item_name_collection,
             reqs = reqs,
             ranker_weights=(0.5,0.5),
             norm_score=True,
@@ -144,7 +144,7 @@ def milvus_hybrid_search(item_names:list[str])->dict[str,list[dict[str,Any]]]:
     # 4.9 返回最终结果 {}
     return milvus_search_result
 
-
+# 5. 获取确定和可选的数据列表
 def select_item_names(milvus_result:dict[str,list[dict[str,Any]]]) -> dict[str,list[str]]:
     # 5.2 提前定义两个列表 确认列表 list:[str]  可选列表 list:[str]
     confirmed_item_name_list:list[str] = []
@@ -231,11 +231,11 @@ def confirm_item_name(state: QueryGraphState) -> QueryGraphState:
     # 8. 返回state
     return state
 
-if __name__ == "__main__":
-    mock_state = {
-        "session_id": "test_session_001",
-        "original_query": "HAK 180 烫金机怎么用？",
-        "is_stream": False,
-    }
-    result_state = node_item_name_confirm(mock_state)
-    print(result_state)
+# if __name__ == "__main__":
+#     mock_state = {
+#         "session_id": "test_session_001",
+#         "original_query": "HAK 180 烫金机怎么用？",
+#         "is_stream": False,
+#     }
+#     result_state = node_item_name_confirm(mock_state)
+#     print(result_state)
